@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+  <meta name="apple-mobile-web-app-title" content="Benessere"/>
+  <title>Benessere 🌿</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #FDFAF5; font-family: Georgia, Palatino, serif; }
+    input, select, textarea, button { font-family: Georgia, Palatino, serif; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const GS_URL = "https://script.google.com/macros/s/AKfycbykScAm5Fqhxb-Orv1lM_AmB0rQI_ZPoLmB0N5hauFR0nKfXbGvbea7wQOzOVrNr0Q/exec";
+
+    const COLORS = {
+      sage: "#A8C5A0", peach: "#F2A97E", sky: "#7EC8E3", lavender: "#C4B5E8",
+      sageDark: "#6B9E62", peachDark: "#D4724A", skyDark: "#3A9BBC", lavenderDark: "#8B72C8",
+      cream: "#FDFAF5", white: "#FFFFFF", ink: "#2C2C2C", inkLight: "#6B6B6B",
+      border: "#E8E0D5", bgSoft: "#F7F3ED",
+    };
+
+    const PROTEIN_DB = {
+      "Yogurt greco proteico (150g)": 18, "Yogurt greco proteico (200g)": 24,
+      "Uova (1)": 6, "Uova (2)": 12, "Uova (3)": 18,
+      "Pesce (150g)": 30, "Pesce (200g)": 40, "Tacchino (150g)": 30,
+      "Tonno (150g)": 30, "Carne rossa (150g)": 28,
+      "Legumi cotti (150g)": 11, "Legumi cotti (200g)": 15,
+      "Tofu (150g)": 18, "Tempeh (150g)": 23, "Seitan (100g)": 25,
+      "Ricotta (150g)": 14, "Formaggio (50g)": 12, "Parmigiano (30g)": 10,
+      "Latte (250ml)": 8, "Skyr (150g)": 16,
+    };
+
+    const DAYS = ["Lun","Mar","Mer","Gio","Ven","Sab","Dom"];
+    const DAYS_FULL = ["Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato","Domenica"];
+
+    const MOODS = [
+      { key:"serena", label:"Serena", emoji:"🌸", row:0, color:COLORS.sage, colorDark:COLORS.sageDark, bg:"#F0F8EE" },
+      { key:"vitale", label:"Vitale", emoji:"⚡", row:0, color:COLORS.peach, colorDark:COLORS.peachDark, bg:"#FEF3EB" },
+      { key:"indown", label:"In down", emoji:"🌧", row:1, color:COLORS.sky, colorDark:COLORS.skyDark, bg:"#EAF6FB" },
+      { key:"tesa", label:"Tesa", emoji:"🌩", row:1, color:COLORS.lavender, colorDark:COLORS.lavenderDark, bg:"#F3F0FB" },
+    ];
+
+    const WORKOUT_TEMPLATES = {
+      "Lunedì — Mobilità + Verticale": [
+        { name:"Facing wall handstand hold", sets:"3×30-60s", notes:"Senti spinta attiva spalle" },
+        { name:"Kick up (max 10 lanci)", sets:"10 tentativi", notes:"Qualità > quantità" },
+        { name:"Pancake stretch", sets:"3×60s", notes:"" },
+        { name:"Jefferson curl con loop", sets:"3×8 lenti", notes:"" },
+        { name:"Dislocazioni con loop", sets:"3×10", notes:"" },
+        { name:"Thread the needle", sets:"3×30s/lato", notes:"" },
+        { name:"Lat stretch su sbarra", sets:"3×30s", notes:"" },
+      ],
+      "Martedì — Forza Tirare": [
+        { name:"Scapolari attivi su sbarra", sets:"2×10", notes:"Riscaldamento" },
+        { name:"Front lever hold", sets:"4×6-8s", notes:"Adv tucked → one leg" },
+        { name:"Front lever pulls", sets:"4×3-5", notes:"" },
+        { name:"Muscle up anelli", sets:"4×3-5", notes:"Se non escono puliti: transition drill" },
+        { name:"Pull up zavorra", sets:"4×3-5", notes:"" },
+        { name:"False grip pull up", sets:"3×5", notes:"" },
+      ],
+      "Venerdì — Spinte + Core": [
+        { name:"Hollow body hold", sets:"3×20s", notes:"Riscaldamento" },
+        { name:"HSPU piedi appoggiati", sets:"4×5-6", notes:"→ 4×8 poi deficit" },
+        { name:"Pike push up su parallele", sets:"3×8", notes:"" },
+        { name:"Push up massimali", sets:"3×max", notes:"Obiettivo 15-20" },
+        { name:"Planche lean su parallele", sets:"4×10s", notes:"" },
+        { name:"L-sit su parallele", sets:"4×10-15s", notes:"" },
+        { name:"Elbow lever", sets:"3×10-15s/lato", notes:"" },
+      ],
+    };
+
+    const CLEANING_TASKS = [
+      { key:"aspirapolvere", label:"Aspirapolvere", icon:"🧹", freqDays:7 },
+      { key:"cucina", label:"Cucina", icon:"🍳", freqDays:7 },
+      { key:"bagno", label:"Bagno", icon:"🚿", freqDays:7 },
+      { key:"pianteGrandi", label:"Piante grandi", icon:"🌿", freqDays:10 },
+      { key:"fiori", label:"Fiori", icon:"🌸", freqDays:7 },
+    ];
+
+    function getWeekKey() {
+      const now = new Date(); const day = now.getDay();
+      const diff = now.getDate() - day + (day===0 ? -6 : 1);
+      const monday = new Date(now); monday.setDate(diff);
+      return `${monday.getFullYear()}-W${String(monday.getMonth()+1).padStart(2,"0")}-${String(monday.getDate()).padStart(2,"0")}`;
+    }
+    function getTodayIndex() { const d = new Date().getDay(); return d===0 ? 6 : d-1; }
+    function getDateForDayIndex(idx) {
+      const now = new Date(); const day = now.getDay();
+      const diff = now.getDate() - day + (day===0 ? -6 : 1);
+      const monday = new Date(now); monday.setDate(diff);
+      const target = new Date(monday); target.setDate(monday.getDate()+idx);
+      return `${target.getFullYear()}-${String(target.getMonth()+1).padStart(2,"0")}-${String(target.getDate()).padStart(2,"0")}`;
+    }
+    function getTodayKey() { return new Date().toISOString().split("T")[0]; }
+    function getTimeNow() {
+      const n = new Date();
+      return `${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`;
+    }
+
+    async function storageGet(key) {
+      try {
+        const r = await fetch(`${GS_URL}?key=${encodeURIComponent(key)}`);
+        const data = await r.json();
+        if (data.ok && data.value) return JSON.parse(data.value);
+        return null;
+      } catch { return null; }
+    }
+    async function storageSet(key, value) {
+      try {
+        await fetch(GS_URL, {
+          method:"POST",
+          headers:{"Content-Type":"text/plain"},
+          body:JSON.stringify({ key, value:JSON.stringify(value) }),
+        });
+      } catch {}
+    }
+
+    const Icon = ({ name, size=18, color="currentColor" }) => {
+      const icons = {
+        home: <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>,
+        food: <><path d="M18 8h1a4 4 0 010 8h-1"/><path d="M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></>,
+        dumbbell: <><path d="M6 5v14M18 5v14M2 9h4M18 9h4M2 15h4M18 15h4"/></>,
+        grid: <><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></>,
+        heart: <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>,
+        check: <polyline points="20 6 9 17 4 12"/>,
+        plus: <><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></>,
+        trash: <><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></>,
+        moon: <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>,
+        book: <><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></>,
+        star: <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>,
+        wind: <><path d="M9.59 4.59A2 2 0 1111 8H2m10.59 11.41A2 2 0 1014 16H2m15.73-8.27A2.5 2.5 0 1119.5 12H2"/></>,
+        edit: <><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></>,
+        archive: <><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></>,
+      };
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          {icons[name]}
+        </svg>
+      );
+    };
+
+    const PillToggle = ({ checked, onChange, color=COLORS.sage }) => (
+      <button onClick={() => onChange(!checked)} style={{ width:44, height:24, borderRadius:12, background:checked?color:COLORS.border, border:"none", cursor:"pointer", position:"relative", transition:"background 0.25s", flexShrink:0 }}>
+        <span style={{ position:"absolute", top:3, left:checked?23:3, width:18, height:18, borderRadius:"50%", background:"#fff", transition:"left 0.25s", boxShadow:"0 1px 3px rgba(0,0,0,0.2)" }}/>
+      </button>
+    );
+
+    const StarRating = ({ value, onChange }) => (
+      <div style={{ display:"flex", gap:4 }}>
+        {[1,2,3].map(n => (
+          <button key={n} onClick={() => onChange(n)} style={{ background:"none", border:"none", cursor:"pointer", padding:2 }}>
+            <Icon name="star" size={20} color={n<=value?COLORS.peach:COLORS.border}/>
+          </button>
+        ))}
+      </div>
+    );
+
+    const Card = ({ children, style={} }) => (
+      <div style={{ background:COLORS.white, borderRadius:16, padding:"16px", boxShadow:"0 2px 12px rgba(0,0,0,0.06)", marginBottom:12, border:`1px solid ${COLORS.border}`, ...style }}>
+        {children}
+      </div>
+    );
+
+    const SectionTitle = ({ children, color=COLORS.sageDark }) => (
+      <div style={{ fontSize:11, fontWeight:700, letterSpacing:1.5, color, textTransform:"uppercase", marginBottom:12 }}>{children}</div>
+    );
+
+    function AbitudiniTab({ weekData, setWeekData, todayIdx }) {
+      const habits = [
+        { key:"sonno", label:"Sonno", icon:"moon", color:COLORS.sky },
+        { key:"lettura", label:"Lettura", icon:"book", color:COLORS.sage },
+        { key:"respirazione", label:"Respirazione", icon:"wind", color:COLORS.sky },
+        { key:"diario", label:"Diario", icon:"edit", color:COLORS.peach },
+        { key:"proteine", label:"Proteine OK", icon:"food", color:COLORS.sage },
+        { key:"allenamento", label:"Allenamento", icon:"dumbbell", color:COLORS.peach },
+        { key:"sociale", label:"Vita sociale", icon:"heart", color:COLORS.lavender },
+      ];
+      const toggle = async (dayIdx, key) => {
+        const updated = {...weekData};
+        if (!updated[dayIdx]) updated[dayIdx] = {};
+        updated[dayIdx][key] = !updated[dayIdx][key];
+        setWeekData(updated);
+        await storageSet(`habits-${getWeekKey()}`, updated);
+      };
+      const updateBedtime = async (dayIdx, val) => {
+        const updated = {...weekData};
+        if (!updated[dayIdx]) updated[dayIdx] = {};
+        updated[dayIdx].bedtime = val;
+        setWeekData(updated);
+        await storageSet(`habits-${getWeekKey()}`, updated);
+      };
+      const updateKmNala = async (dayIdx, val) => {
+        const updated = {...weekData};
+        if (!updated[dayIdx]) updated[dayIdx] = {};
+        updated[dayIdx].kmNala = val;
+        setWeekData(updated);
+        await storageSet(`habits-${getWeekKey()}`, updated);
+      };
+      const totalKm = Object.values(weekData).reduce((s,d) => s+(parseFloat(d?.kmNala)||0), 0);
+      return (
+        <div>
+          <Card>
+            <SectionTitle color={COLORS.sageDark}>Abitudini settimanali</SectionTitle>
+            <div style={{ overflowX:"auto" }}>
+              <table style={{ width:"100%", borderCollapse:"separate", borderSpacing:"0 4px" }}>
+                <thead>
+                  <tr>
+                    <td style={{ fontSize:11, color:COLORS.inkLight, paddingBottom:8, minWidth:95 }}></td>
+                    {DAYS.map((d,i) => (
+                      <td key={d} style={{ textAlign:"center", fontSize:11, fontWeight:700, color:i===todayIdx?COLORS.peachDark:COLORS.inkLight, paddingBottom:8, minWidth:34 }}>
+                        <div>{d}</div>
+                        {i===todayIdx && <div style={{ width:4, height:4, borderRadius:"50%", background:COLORS.peach, margin:"2px auto 0" }}/>}
+                      </td>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {habits.map(h => (
+                    <tr key={h.key}>
+                      <td style={{ fontSize:11, color:COLORS.ink, paddingRight:6, paddingBottom:5 }}>
+                        <div style={{ display:"flex", alignItems:"center", gap:5 }}>
+                          <Icon name={h.icon} size={13} color={h.color}/>{h.label}
+                        </div>
+                      </td>
+                      {DAYS.map((_,i) => {
+                        const done = weekData[i]?.[h.key];
+                        return (
+                          <td key={i} style={{ textAlign:"center", paddingBottom:5 }}>
+                            <button onClick={() => toggle(i,h.key)} style={{ width:26, height:26, borderRadius:7, background:done?h.color:COLORS.bgSoft, border:`1.5px solid ${done?h.color:COLORS.border}`, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", margin:"0 auto", transition:"all 0.2s" }}>
+                              {done && <Icon name="check" size={13} color="#fff"/>}
+                            </button>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+          <Card>
+            <SectionTitle color={COLORS.skyDark}>Orario di letto</SectionTitle>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(7,1fr)", gap:5 }}>
+              {DAYS.map((d,i) => (
+                <div key={d} style={{ textAlign:"center" }}>
+                  <div style={{ fontSize:10, color:i===todayIdx?COLORS.peachDark:COLORS.inkLight, fontWeight:600, marginBottom:4 }}>{d}</div>
+                  <input type="time" value={weekData[i]?.bedtime||""} onChange={e => updateBedtime(i,e.target.value)}
+                    style={{ width:"100%", padding:"3px 1px", fontSize:9, textAlign:"center", border:`1.5px solid ${weekData[i]?.bedtime?COLORS.sky:COLORS.border}`, borderRadius:7, background:weekData[i]?.bedtime?"#EAF6FB":COLORS.bgSoft, color:COLORS.ink, outline:"none" }}/>
+                </div>
+              ))}
+            </div>
+            <div style={{ marginTop:8, fontSize:11, color:COLORS.inkLight }}>🎯 Target: 23:30 — mezzanotte</div>
+          </Card>
+          <Card>
+            <SectionTitle color={COLORS.peachDark}>Km con Nala 🐾</SectionTitle>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(7,1fr)", gap:5, marginBottom:10 }}>
+              {DAYS.map((d,i) => (
+                <div key={d} style={{ textAlign:"center" }}>
+                  <div style={{ fontSize:10, color:i===todayIdx?COLORS.peachDark:COLORS.inkLight, fontWeight:600, marginBottom:4 }}>{d}</div>
+                  <input type="number" min="0" step="0.1" placeholder="0" value={weekData[i]?.kmNala||""} onChange={e => updateKmNala(i,e.target.value)}
+                    style={{ width:"100%", padding:"3px 1px", fontSize:10, textAlign:"center", border:`1.5px solid ${weekData[i]?.kmNala?COLORS.peach:COLORS.border}`, borderRadius:7, background:weekData[i]?.kmNala?"#FEF3EB":COLORS.bgSoft, color:COLORS.ink, outline:"none" }}/>
+                </div>
+              ))}
+            </div>
+            <div style={{ background:COLORS.bgSoft, borderRadius:10, padding:"10px 14px", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+              <span style={{ fontSize:12, color:COLORS.inkLight }}>Totale settimana</span>
+              <span style={{ fontSize:20, fontWeight:800, color:COLORS.peachDark }}>{totalKm.toFixed(1)} km</span>
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
+    function AlimentazioneTab({ todayIdx }) {
+      const todayKey = getDateForDayIndex(todayIdx);
+      const [dayData, setDayData] = useState({ verdure:false, items:[] });
+      const [selectedFood, setSelectedFood] = useState("");
+      const [customFood, setCustomFood] = useState("");
+      const [customProt, setCustomProt] = useState("");
+      const [showCustom, setShowCustom] = useState(false);
+      const [loaded, setLoaded] = useState(false);
+      useEffect(() => { storageGet(`food-${todayKey}`).then(d => { if(d) setDayData(d); setLoaded(true); }); }, [todayKey]);
+      const save = async (updated) => { setDayData(updated); await storageSet(`food-${todayKey}`, updated); };
+      const addFood = async () => {
+        if(!selectedFood) return;
+        await save({ ...dayData, items:[...(dayData.items||[]), { name:selectedFood, protein:PROTEIN_DB[selectedFood]||0 }] });
+        setSelectedFood("");
+      };
+      const addCustom = async () => {
+        if(!customFood||!customProt) return;
+        await save({ ...dayData, items:[...(dayData.items||[]), { name:customFood, protein:parseFloat(customProt)||0 }] });
+        setCustomFood(""); setCustomProt(""); setShowCustom(false);
+      };
+      const removeItem = async (idx) => { await save({ ...dayData, items:dayData.items.filter((_,i)=>i!==idx) }); };
+      const totalProt = (dayData.items||[]).reduce((s,i) => s+(i.protein||0), 0);
+      const pct = Math.min((totalProt/100)*100, 100);
+      const color = totalProt>=100?COLORS.sageDark:totalProt>=80?COLORS.peach:"#E05C5C";
+      if(!loaded) return <div style={{ padding:40, textAlign:"center", color:COLORS.inkLight }}>Caricamento...</div>;
+      return (
+        <div>
+          <Card>
+            <SectionTitle color={COLORS.sageDark}>Oggi — {DAYS_FULL[todayIdx]}</SectionTitle>
+            <div style={{ marginBottom:16 }}>
+              <div style={{ display:"flex", justifyContent:"space-between", marginBottom:6 }}>
+                <span style={{ fontSize:13, color:COLORS.inkLight }}>Proteine</span>
+                <span style={{ fontSize:18, fontWeight:800, color }}>{totalProt}g <span style={{ fontSize:12, fontWeight:400, color:COLORS.inkLight }}>/100g</span></span>
+              </div>
+              <div style={{ height:10, background:COLORS.bgSoft, borderRadius:99, overflow:"hidden" }}>
+                <div style={{ height:"100%", width:`${pct}%`, background:color, borderRadius:99, transition:"width 0.4s" }}/>
+              </div>
+              <div style={{ display:"flex", justifyContent:"space-between", marginTop:4 }}>
+                <span style={{ fontSize:10, color:COLORS.inkLight }}>Min: 80g</span>
+                <span style={{ fontSize:10, color }}>{totalProt>=100?"✅ Target!":totalProt>=80?`⚡ Mancano ${100-totalProt}g`:"⚠️ Sotto il minimo"}</span>
+              </div>
+            </div>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"10px 0", borderTop:`1px solid ${COLORS.border}` }}>
+              <div style={{ display:"flex", alignItems:"center", gap:8 }}><span style={{ fontSize:18 }}>🥗</span><span style={{ fontSize:13, color:COLORS.ink }}>Verdure oggi</span></div>
+              <PillToggle checked={!!dayData.verdure} onChange={v => save({ ...dayData, verdure:v })} color={COLORS.sage}/>
+            </div>
+          </Card>
+          <Card>
+            <SectionTitle color={COLORS.peachDark}>Aggiungi proteina</SectionTitle>
+            <div style={{ display:"flex", gap:8, marginBottom:10 }}>
+              <select value={selectedFood} onChange={e => setSelectedFood(e.target.value)} style={{ flex:1, padding:"10px 12px", borderRadius:10, fontSize:12, border:`1.5px solid ${COLORS.border}`, background:COLORS.bgSoft, color:selectedFood?COLORS.ink:COLORS.inkLight, outline:"none" }}>
+                <option value="">Seleziona alimento...</option>
+                {Object.entries(PROTEIN_DB).map(([n,p]) => <option key={n} value={n}>{n} → {p}g</option>)}
+              </select>
+              <button onClick={addFood} style={{ background:COLORS.peach, color:"#fff", border:"none", borderRadius:10, padding:"10px 14px", cursor:"pointer", fontWeight:700 }}>
+                <Icon name="plus" size={16} color="#fff"/>
+              </button>
+            </div>
+            <button onClick={() => setShowCustom(!showCustom)} style={{ background:"none", border:`1.5px dashed ${COLORS.border}`, borderRadius:10, padding:"8px 14px", cursor:"pointer", fontSize:12, color:COLORS.inkLight, width:"100%", display:"flex", alignItems:"center", gap:6, justifyContent:"center" }}>
+              <Icon name="plus" size={13} color={COLORS.inkLight}/> Personalizzato
+            </button>
+            {showCustom && (
+              <div style={{ marginTop:10, display:"flex", gap:8 }}>
+                <input placeholder="Alimento" value={customFood} onChange={e => setCustomFood(e.target.value)} style={{ flex:2, padding:"8px 10px", borderRadius:8, border:`1.5px solid ${COLORS.border}`, fontSize:12, outline:"none", background:COLORS.bgSoft }}/>
+                <input placeholder="g prot." type="number" value={customProt} onChange={e => setCustomProt(e.target.value)} style={{ flex:1, padding:"8px 10px", borderRadius:8, border:`1.5px solid ${COLORS.border}`, fontSize:12, outline:"none", background:COLORS.bgSoft }}/>
+                <button onClick={addCustom} style={{ background:COLORS.sage, color:"#fff", border:"none", borderRadius:8, padding:"8px 12px", cursor:"pointer", fontWeight:700 }}>OK</button>
+              </div>
+            )}
+          </Card>
+          {(dayData.items||[]).length > 0 && (
+            <Card>
+              <SectionTitle color={COLORS.skyDark}>Registro di oggi</SectionTitle>
+              {dayData.items.map((item,i) => (
+                <div key={i} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"8px 0", borderBottom:i<dayData.items.length-1?`1px solid ${COLORS.border}`:"none" }}>
+                  <span style={{ fontSize:13, color:COLORS.ink }}>{item.name}</span>
+                  <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+                    <span style={{ fontSize:13, fontWeight:700, color:COLORS.sageDark }}>{item.protein}g</span>
+                    <button onClick={() => removeItem(i)} style={{ background:"none", border:"none", cursor:"pointer", padding:4 }}><Icon name="trash" size={14} color="#E05C5C"/></button>
+                  </div>
+                </div>
+              ))}
+            </Card>
+          )}
+        </div>
+      );
+    }
+
+    function CalisthenicsTab({ todayIdx }) {
+      const todayKey = getDateForDayIndex(todayIdx);
+      const [sessions, setSessions] = useState({});
+      const [selectedTemplate, setSelectedTemplate] = useState("");
+      const [currentSession, setCurrentSession] = useState(null);
+      const [hrv, setHrv] = useState("");
+      const [extraName, setExtraName] = useState("");
+      const [extraSets, setExtraSets] = useState("");
+      const [showExtra, setShowExtra] = useState(false);
+      const [note, setNote] = useState("");
+      const [loaded, setLoaded] = useState(false);
+      useEffect(() => { storageGet("cali-sessions").then(d => { if(d) setSessions(d); setLoaded(true); }); }, []);
+      const startSession = () => {
+        if(!selectedTemplate) return;
+        const exercises = (WORKOUT_TEMPLATES[selectedTemplate]||[]).map(e => ({...e, rating:0, done:false}));
+        setCurrentSession({ template:selectedTemplate, exercises, date:todayKey, hrv:hrv||null });
+      };
+      const updateExercise = (idx, field, val) => {
+        const updated = {...currentSession}; updated.exercises[idx][field] = val; setCurrentSession(updated);
+      };
+      const addExtra = () => {
+        if(!extraName) return;
+        const updated = {...currentSession};
+        updated.exercises.push({ name:extraName, sets:extraSets, notes:"", rating:0, done:false, isExtra:true });
+        setCurrentSession(updated); setExtraName(""); setExtraSets(""); setShowExtra(false);
+      };
+      const saveSession = async () => {
+        const updated = {...sessions, [todayKey]:{...currentSession, note}};
+        setSessions(updated); await storageSet("cali-sessions", updated);
+        setCurrentSession(null); setSelectedTemplate(""); setNote("");
+      };
+      const advice = (() => {
+        const n = parseFloat(hrv);
+        if(!hrv) return null;
+        if(n<45) return { text:"HRV < 45ms — togli blocco C.", color:"#E05C5C", icon:"⚠️" };
+        if(n>=60) return { text:"HRV ottimo! Puoi spingere 💪", color:COLORS.sageDark, icon:"✅" };
+        return { text:"HRV nella norma. Allena come programmato.", color:COLORS.peachDark, icon:"🟡" };
+      })();
+      const recentSessions = Object.entries(sessions).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,5);
+      if(!loaded) return <div style={{ padding:40, textAlign:"center", color:COLORS.inkLight }}>Caricamento...</div>;
+      return (
+        <div>
+          {!currentSession ? (
+            <>
+              <Card>
+                <SectionTitle color={COLORS.peachDark}>Nuova sessione</SectionTitle>
+                <div style={{ marginBottom:10 }}>
+                  <label style={{ fontSize:12, color:COLORS.inkLight, display:"block", marginBottom:4 }}>HRV stamattina (ms)</label>
+                  <input type="number" placeholder="es. 54" value={hrv} onChange={e => setHrv(e.target.value)} style={{ width:"100%", padding:"8px 12px", borderRadius:10, border:`1.5px solid ${COLORS.border}`, fontSize:14, outline:"none", background:COLORS.bgSoft, boxSizing:"border-box" }}/>
+                </div>
+                {advice && <div style={{ background:COLORS.bgSoft, borderRadius:10, padding:"10px 12px", marginBottom:12, fontSize:12, color:advice.color }}>{advice.icon} {advice.text}</div>}
+                <select value={selectedTemplate} onChange={e => setSelectedTemplate(e.target.value)} style={{ width:"100%", padding:"10px 12px", borderRadius:10, fontSize:13, border:`1.5px solid ${COLORS.border}`, background:COLORS.bgSoft, color:selectedTemplate?COLORS.ink:COLORS.inkLight, outline:"none", marginBottom:10 }}>
+                  <option value="">Scegli scheda...</option>
+                  {Object.keys(WORKOUT_TEMPLATES).map(t => <option key={t} value={t}>{t}</option>)}
+                  <option value="Libera">Sessione libera</option>
+                </select>
+                <button onClick={startSession} disabled={!selectedTemplate} style={{ width:"100%", padding:"12px", background:selectedTemplate?COLORS.peach:COLORS.border, color:"#fff", border:"none", borderRadius:12, fontSize:14, fontWeight:700, cursor:selectedTemplate?"pointer":"not-allowed" }}>Inizia sessione</button>
+              </Card>
+              {recentSessions.length > 0 && (
+                <Card>
+                  <SectionTitle color={COLORS.skyDark}>Ultime sessioni</SectionTitle>
+                  {recentSessions.map(([date,s]) => (
+                    <div key={date} style={{ padding:"10px 0", borderBottom:`1px solid ${COLORS.border}` }}>
+                      <div style={{ display:"flex", justifyContent:"space-between", marginBottom:3 }}>
+                        <span style={{ fontSize:12, fontWeight:700, color:COLORS.ink }}>{s.template}</span>
+                        <span style={{ fontSize:11, color:COLORS.inkLight }}>{date}</span>
+                      </div>
+                      {s.hrv && <span style={{ fontSize:11, color:COLORS.skyDark }}>HRV:{s.hrv}ms</span>}
+                    </div>
+                  ))}
+                </Card>
+              )}
+            </>
+          ) : (
+            <>
+              <Card>
+                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}>
+                  <SectionTitle color={COLORS.peachDark}>{currentSession.template}</SectionTitle>
+                  {currentSession.hrv && <span style={{ fontSize:11, background:COLORS.bgSoft, padding:"4px 8px", borderRadius:8, color:COLORS.skyDark }}>HRV {currentSession.hrv}ms</span>}
+                </div>
+                {currentSession.exercises.map((ex,i) => (
+                  <div key={i} style={{ padding:"12px 0", borderBottom:`1px solid ${COLORS.border}` }}>
+                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:6 }}>
+                      <div>
+                        <span style={{ fontSize:13, fontWeight:600, color:COLORS.ink }}>{ex.name}</span>
+                        {ex.isExtra && <span style={{ fontSize:10, color:COLORS.peach, marginLeft:6 }}>extra</span>}
+                        <div style={{ fontSize:11, color:COLORS.inkLight }}>{ex.sets}</div>
+                        {ex.notes && <div style={{ fontSize:11, color:COLORS.sage, fontStyle:"italic" }}>{ex.notes}</div>}
+                      </div>
+                      <PillToggle checked={ex.done} onChange={v => updateExercise(i,"done",v)} color={COLORS.sage}/>
+                    </div>
+                    <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                      <span style={{ fontSize:11, color:COLORS.inkLight }}>Com'è andata:</span>
+                      <StarRating value={ex.rating} onChange={v => updateExercise(i,"rating",v)}/>
+                    </div>
+                  </div>
+                ))}
+                {!showExtra ? (
+                  <button onClick={() => setShowExtra(true)} style={{ background:"none", border:`1.5px dashed ${COLORS.border}`, borderRadius:10, padding:"8px 14px", cursor:"pointer", fontSize:12, color:COLORS.inkLight, width:"100%", display:"flex", alignItems:"center", gap:6, justifyContent:"center", marginTop:10 }}>
+                    <Icon name="plus" size={13} color={COLORS.inkLight}/> Aggiungi esercizio extra
+                  </button>
+                ) : (
+                  <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginTop:10 }}>
+                    <input placeholder="Esercizio" value={extraName} onChange={e => setExtraName(e.target.value)} style={{ flex:2, padding:"8px", borderRadius:8, border:`1.5px solid ${COLORS.border}`, fontSize:12, outline:"none", minWidth:120 }}/>
+                    <input placeholder="Serie" value={extraSets} onChange={e => setExtraSets(e.target.value)} style={{ flex:1, padding:"8px", borderRadius:8, border:`1.5px solid ${COLORS.border}`, fontSize:12, outline:"none", minWidth:80 }}/>
+                    <button onClick={addExtra} style={{ background:COLORS.sage, color:"#fff", border:"none", borderRadius:8, padding:"8px 12px", cursor:"pointer", fontWeight:700 }}>+</button>
+                  </div>
+                )}
+              </Card>
+              <Card>
+                <SectionTitle color={COLORS.skyDark}>Note sessione</SectionTitle>
+                <textarea value={note} onChange={e => setNote(e.target.value)} placeholder="Come ti sei sentita? Cosa ha funzionato?" style={{ width:"100%", padding:"10px", borderRadius:10, border:`1.5px solid ${COLORS.border}`, fontSize:13, outline:"none", background:COLORS.bgSoft, minHeight:70, resize:"vertical", boxSizing:"border-box", fontFamily:"inherit" }}/>
+              </Card>
+              <button onClick={saveSession} style={{ width:"100%", padding:"14px", background:COLORS.sage, color:"#fff", border:"none", borderRadius:12, fontSize:15, fontWeight:800, cursor:"pointer", marginBottom:12 }}>Salva sessione ✓</button>
+            </>
+          )}
+        </div>
+      );
+    }
+
+    function UmoreTab({ weekData, todayIdx }) {
+      const todayKey = getTodayKey();
+      const [moodLog, setMoodLog] = useState([]);
+      const [allMoodData, setAllMoodData] = useState({});
+      const [selected, setSelected] = useState(null);
+      const [intensity, setIntensity] = useState(2);
+      const [moodNote, setMoodNote] = useState("");
+      const [loaded, setLoaded] = useState(false);
+      useEffect(() => {
+        storageGet("mood-all").then(d => {
+          const data = d||{};
+          setAllMoodData(data);
+          setMoodLog(data[todayKey]||[]);
+          setLoaded(true);
+        });
+      }, [todayKey]);
+      const saveMood = async () => {
+        if(!selected) return;
+        const entry = { mood:selected, intensity, note:moodNote, time:getTimeNow() };
+        const updatedToday = [...moodLog, entry];
+        const updatedAll = {...allMoodData, [todayKey]:updatedToday};
+        setMoodLog(updatedToday); setAllMoodData(updatedAll);
+        await storageSet("mood-all", updatedAll);
+        setSelected(null); setIntensity(2); setMoodNote("");
+      };
+      const removeEntry = async (idx) => {
+        const updatedToday = moodLog.filter((_,i)=>i!==idx);
+        const updatedAll = {...allMoodData, [todayKey]:updatedToday};
+        setMoodLog(updatedToday); setAllMoodData(updatedAll);
+        await storageSet("mood-all", updatedAll);
+      };
+      const weekSummary = DAYS.map((_,i) => {
+        const dayKey = getDateForDayIndex(i);
+        const entries = allMoodData[dayKey]||[];
+        if(entries.length===0) return null;
+        return MOODS.find(m => m.key===entries[entries.length-1].mood);
+      });
+      if(!loaded) return <div style={{ padding:40, textAlign:"center", color:COLORS.inkLight }}>Caricamento...</div>;
+      return (
+        <div>
+          <Card>
+            <SectionTitle color={COLORS.lavenderDark}>Come stai adesso?</SectionTitle>
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:14 }}>
+              <div style={{ gridColumn:"1/-1", fontSize:10, color:COLORS.inkLight, textAlign:"center", marginBottom:-4 }}>↑ POSITIVO</div>
+              {MOODS.filter(m=>m.row===0).map(m => (
+                <button key={m.key} onClick={() => setSelected(m.key)} style={{ padding:"16px 12px", borderRadius:14, border:`2px solid ${selected===m.key?m.colorDark:COLORS.border}`, background:selected===m.key?m.bg:COLORS.bgSoft, cursor:"pointer", textAlign:"center", transition:"all 0.2s" }}>
+                  <div style={{ fontSize:24, marginBottom:4 }}>{m.emoji}</div>
+                  <div style={{ fontSize:13, fontWeight:700, color:selected===m.key?m.colorDark:COLORS.ink }}>{m.label}</div>
+                </button>
+              ))}
+              <div style={{ gridColumn:"1/-1", display:"flex", justifyContent:"space-between", fontSize:10, color:COLORS.inkLight, padding:"0 4px" }}>
+                <span>RILASSATO ←</span><span>→ ENERGICO</span>
+              </div>
+              {MOODS.filter(m=>m.row===1).map(m => (
+                <button key={m.key} onClick={() => setSelected(m.key)} style={{ padding:"16px 12px", borderRadius:14, border:`2px solid ${selected===m.key?m.colorDark:COLORS.border}`, background:selected===m.key?m.bg:COLORS.bgSoft, cursor:"pointer", textAlign:"center", transition:"all 0.2s" }}>
+                  <div style={{ fontSize:24, marginBottom:4 }}>{m.emoji}</div>
+                  <div style={{ fontSize:13, fontWeight:700, color:selected===m.key?m.colorDark:COLORS.ink }}>{m.label}</div>
+                </button>
+              ))}
+              <div style={{ gridColumn:"1/-1", fontSize:10, color:COLORS.inkLight, textAlign:"center", marginTop:-4 }}>↓ NEGATIVO</div>
+            </div>
+            {selected && (
+              <>
+                <div style={{ marginBottom:12 }}>
+                  <div style={{ fontSize:12, color:COLORS.inkLight, marginBottom:6 }}>Intensità</div>
+                  <div style={{ display:"flex", gap:8 }}>
+                    {[1,2,3].map(n => (
+                      <button key={n} onClick={() => setIntensity(n)} style={{ flex:1, padding:"8px", borderRadius:10, background:intensity===n?MOODS.find(m=>m.key===selected)?.color:COLORS.bgSoft, border:`1.5px solid ${intensity===n?MOODS.find(m=>m.key===selected)?.colorDark:COLORS.border}`, cursor:"pointer", fontSize:12, fontWeight:intensity===n?700:400, color:intensity===n?"#fff":COLORS.inkLight }}>
+                        {n===1?"Lieve":n===2?"Moderata":"Intensa"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <textarea value={moodNote} onChange={e => setMoodNote(e.target.value)} placeholder="Due righe... (opzionale)" style={{ width:"100%", padding:"10px", borderRadius:10, border:`1.5px solid ${COLORS.border}`, fontSize:13, outline:"none", background:COLORS.bgSoft, minHeight:60, resize:"vertical", boxSizing:"border-box", fontFamily:"inherit", marginBottom:10 }}/>
+                <button onClick={saveMood} style={{ width:"100%", padding:"12px", background:MOODS.find(m=>m.key===selected)?.color, color:"#fff", border:"none", borderRadius:12, fontSize:14, fontWeight:800, cursor:"pointer" }}>
+                  Salva {MOODS.find(m=>m.key===selected)?.emoji}
+                </button>
+              </>
+            )}
+          </Card>
+          {moodLog.length > 0 && (
+            <Card>
+              <SectionTitle color={COLORS.skyDark}>Oggi</SectionTitle>
+              {moodLog.map((entry,i) => {
+                const m = MOODS.find(x=>x.key===entry.mood);
+                return (
+                  <div key={i} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 0", borderBottom:i<moodLog.length-1?`1px solid ${COLORS.border}`:"none" }}>
+                    <span style={{ fontSize:20 }}>{m?.emoji}</span>
+                    <div style={{ flex:1 }}>
+                      <div style={{ display:"flex", gap:8, alignItems:"center" }}>
+                        <span style={{ fontSize:13, fontWeight:600, color:m?.colorDark }}>{m?.label}</span>
+                        <span style={{ fontSize:11, color:COLORS.inkLight }}>{["","Lieve","Moderata","Intensa"][entry.intensity]}</span>
+                        <span style={{ fontSize:10, color:COLORS.inkLight, marginLeft:"auto" }}>{entry.time}</span>
+                      </div>
+                      {entry.note && <div style={{ fontSize:12, color:COLORS.inkLight, fontStyle:"italic", marginTop:2 }}>{entry.note}</div>}
+                    </div>
+                    <button onClick={() => removeEntry(i)} style={{ background:"none", border:"none", cursor:"pointer", padding:4 }}><Icon name="trash" size={13} color="#E05C5C"/></button>
+                  </div>
+                );
+              })}
+            </Card>
+          )}
+          <Card>
+            <SectionTitle color={COLORS.lavenderDark}>Questa settimana</SectionTitle>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(7,1fr)", gap:4 }}>
+              {DAYS.map((d,i) => (
+                <div key={d} style={{ textAlign:"center" }}>
+                  <div style={{ fontSize:10, color:i===todayIdx?COLORS.peachDark:COLORS.inkLight, fontWeight:600, marginBottom:4 }}>{d}</div>
+                  <div style={{ fontSize:18, minHeight:28 }}>{weekSummary[i]?.emoji||"·"}</div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
+    function CasaTab() {
+      const [cleanData, setCleanData] = useState({});
+      const [loaded, setLoaded] = useState(false);
+      useEffect(() => { storageGet("cleaning").then(d => { if(d) setCleanData(d); setLoaded(true); }); }, []);
+      const markDone = async (key) => {
+        const updated = {...cleanData, [key]:getTodayKey()};
+        setCleanData(updated); await storageSet("cleaning", updated);
+      };
+      const getDaysAgo = (d) => d ? Math.floor((new Date()-new Date(d))/86400000) : null;
+      const getStatus = (key, freq) => {
+        const d = getDaysAgo(cleanData[key]);
+        if(d===null) return { color:"#E05C5C", label:"Mai fatto", urgent:true };
+        if(d===0) return { color:COLORS.sageDark, label:"Oggi ✓", urgent:false };
+        if(d<=freq*0.6) return { color:COLORS.sageDark, label:`${d}g fa`, urgent:false };
+        if(d<=freq) return { color:COLORS.peachDark, label:`${d}g fa`, urgent:false };
+        return { color:"#E05C5C", label:`${d}g fa — da fare!`, urgent:true };
+      };
+      if(!loaded) return <div style={{ padding:40, textAlign:"center", color:COLORS.inkLight }}>Caricamento...</div>;
+      const urgent = CLEANING_TASKS.filter(t => getStatus(t.key,t.freqDays).urgent);
+      return (
+        <div>
+          {urgent.length>0 && (
+            <Card style={{ background:"#FFF5F5", borderColor:"#FFCCCC" }}>
+              <SectionTitle color="#E05C5C">Da fare</SectionTitle>
+              {urgent.map(t => <div key={t.key} style={{ fontSize:13, color:"#E05C5C", padding:"4px 0" }}>{t.icon} {t.label}</div>)}
+            </Card>
+          )}
+          <Card>
+            <SectionTitle color={COLORS.skyDark}>Pulizie casa</SectionTitle>
+            {CLEANING_TASKS.map(task => {
+              const status = getStatus(task.key,task.freqDays);
+              const daysAgo = getDaysAgo(cleanData[task.key]);
+              const pct = daysAgo===null?0:Math.max(0,Math.min(100,(1-daysAgo/task.freqDays)*100));
+              return (
+                <div key={task.key} style={{ padding:"12px 0", borderBottom:`1px solid ${COLORS.border}` }}>
+                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
+                    <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                      <span style={{ fontSize:20 }}>{task.icon}</span>
+                      <div>
+                        <div style={{ fontSize:14, fontWeight:600, color:COLORS.ink }}>{task.label}</div>
+                        <div style={{ fontSize:11, color:status.color }}>{status.label}</div>
+                      </div>
+                    </div>
+                    <button onClick={() => markDone(task.key)} style={{ background:status.urgent?"#E05C5C":COLORS.sage, color:"#fff", border:"none", borderRadius:10, padding:"8px 14px", fontSize:12, cursor:"pointer", fontWeight:600 }}>Fatto ✓</button>
+                  </div>
+                  <div style={{ height:6, background:COLORS.bgSoft, borderRadius:99, overflow:"hidden" }}>
+                    <div style={{ height:"100%", width:`${pct}%`, background:status.color, borderRadius:99, transition:"width 0.3s" }}/>
+                  </div>
+                  <div style={{ fontSize:10, color:COLORS.inkLight, marginTop:3 }}>Ogni {task.freqDays} giorni</div>
+                </div>
+              );
+            })}
+          </Card>
+        </div>
+      );
+    }
+
+    function CasaUmoreTab({ weekData, todayIdx }) {
+      const [section, setSection] = useState("umore");
+      return (
+        <div>
+          <div style={{ display:"flex", gap:8, marginBottom:14 }}>
+            {[{ key:"umore", label:"💜 Umore" },{ key:"casa", label:"🏠 Casa" }].map(s => (
+              <button key={s.key} onClick={() => setSection(s.key)} style={{ flex:1, padding:"10px", borderRadius:12, border:"none", cursor:"pointer", background:section===s.key?COLORS.lavender:COLORS.bgSoft, color:section===s.key?"#fff":COLORS.inkLight, fontWeight:section===s.key?700:400, fontSize:14, transition:"all 0.2s" }}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+          {section==="umore" && <UmoreTab weekData={weekData} todayIdx={todayIdx}/>}
+          {section==="casa" && <CasaTab/>}
+        </div>
+      );
+    }
+
+    function ReportModal({ weekData, allMoodData, onClose, weekKey }) {
+      const [saved, setSaved] = useState(false);
+      const [annualKm, setAnnualKm] = useState(0);
+      useEffect(() => {
+        storageGet("annual-reports").then(d => {
+          if(d) setAnnualKm(Object.values(d).reduce((s,r)=>s+(r.totalKmNala||0),0));
+        });
+      }, []);
+      const totalKm = Object.values(weekData).reduce((s,d)=>s+(parseFloat(d?.kmNala)||0),0);
+      const habitKeys = ["sonno","lettura","respirazione","diario","proteine","allenamento","sociale"];
+      const habitCounts = {};
+      habitKeys.forEach(k => { habitCounts[k] = Object.values(weekData).filter(d=>d?.[k]).length; });
+      const moodSummary = {};
+      Object.values(allMoodData||{}).forEach(entries => entries.forEach(e => { moodSummary[e.mood]=(moodSummary[e.mood]||0)+1; }));
+      const topMood = Object.entries(moodSummary).sort((a,b)=>b[1]-a[1])[0];
+      const topMoodObj = topMood ? MOODS.find(m=>m.key===topMood[0]) : null;
+      const bedtimes = Object.values(weekData).map(d=>d?.bedtime).filter(Boolean);
+      const avgBedtime = bedtimes.length>0 ? (() => {
+        const mins = bedtimes.map(t => { const [h,m]=t.split(":").map(Number); return h<6?h*60+m+1440:h*60+m; });
+        const avg = Math.round(mins.reduce((a,b)=>a+b,0)/mins.length);
+        return `${String(Math.floor(avg/60)%24).padStart(2,"0")}:${String(avg%60).padStart(2,"0")}`;
+      })() : "--";
+      const saveReport = async () => {
+        const report = { weekKey, totalKmNala:totalKm, habitCounts, topMood:topMoodObj?.label||"--", avgBedtime, savedAt:new Date().toISOString() };
+        const existing = await storageGet("annual-reports")||{};
+        existing[weekKey] = report;
+        await storageSet("annual-reports", existing);
+        setAnnualKm(Object.values(existing).reduce((s,r)=>s+(r.totalKmNala||0),0));
+        setSaved(true);
+      };
+      return (
+        <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.5)", zIndex:100, display:"flex", alignItems:"flex-end", justifyContent:"center" }}>
+          <div style={{ background:COLORS.white, borderRadius:"20px 20px 0 0", padding:"24px 20px 40px", width:"100%", maxWidth:480, maxHeight:"80vh", overflowY:"auto" }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
+              <div style={{ fontSize:18, fontWeight:800, color:COLORS.ink }}>📊 Report settimana</div>
+              <button onClick={onClose} style={{ background:"none", border:"none", cursor:"pointer", fontSize:20, color:COLORS.inkLight }}>×</button>
+            </div>
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:16 }}>
+              <div style={{ background:COLORS.bgSoft, borderRadius:14, padding:"14px", textAlign:"center" }}>
+                <div style={{ fontSize:28, fontWeight:800, color:COLORS.peachDark }}>{totalKm.toFixed(1)}</div>
+                <div style={{ fontSize:11, color:COLORS.inkLight }}>km con Nala 🐾</div>
+              </div>
+              <div style={{ background:COLORS.bgSoft, borderRadius:14, padding:"14px", textAlign:"center" }}>
+                <div style={{ fontSize:28, fontWeight:800, color:COLORS.lavenderDark }}>{topMoodObj?.emoji||"·"}</div>
+                <div style={{ fontSize:11, color:COLORS.inkLight }}>Umore prevalente</div>
+                <div style={{ fontSize:12, color:COLORS.lavenderDark, fontWeight:600 }}>{topMoodObj?.label||"--"}</div>
+              </div>
+              <div style={{ background:COLORS.bgSoft, borderRadius:14, padding:"14px", textAlign:"center" }}>
+                <div style={{ fontSize:22, fontWeight:800, color:COLORS.skyDark }}>{avgBedtime}</div>
+                <div style={{ fontSize:11, color:COLORS.inkLight }}>Media orario letto</div>
+              </div>
+              <div style={{ background:COLORS.bgSoft, borderRadius:14, padding:"14px", textAlign:"center" }}>
+                <div style={{ fontSize:22, fontWeight:800, color:COLORS.sageDark }}>{habitCounts.allenamento||0}/7</div>
+                <div style={{ fontSize:11, color:COLORS.inkLight }}>Allenamenti</div>
+              </div>
+            </div>
+            <div style={{ background:"#F0F8EE", borderRadius:14, padding:"14px", marginBottom:16, textAlign:"center" }}>
+              <div style={{ fontSize:11, color:COLORS.inkLight, marginBottom:4 }}>Km totali con Nala — anno in corso</div>
+              <div style={{ fontSize:32, fontWeight:800, color:COLORS.sageDark }}>{annualKm.toFixed(1)} km</div>
+            </div>
+            {!saved ? (
+              <button onClick={saveReport} style={{ width:"100%", padding:"14px", background:COLORS.lavender, color:"#fff", border:"none", borderRadius:12, fontSize:15, fontWeight:800, cursor:"pointer" }}>
+                Chiudi settimana e salva report 📁
+              </button>
+            ) : (
+              <div style={{ textAlign:"center", padding:"14px", background:"#F0F8EE", borderRadius:12, fontSize:14, color:COLORS.sageDark, fontWeight:700 }}>
+                ✅ Report salvato! Buona nuova settimana 🌱
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState(0);
+      const [weekData, setWeekData] = useState({});
+      const [allMoodData, setAllMoodData] = useState({});
+      const [showReport, setShowReport] = useState(false);
+      const [appLoaded, setAppLoaded] = useState(false);
+      const todayIdx = getTodayIndex();
+
+      useEffect(() => {
+        const loadAll = async () => {
+          const [habits, mood] = await Promise.all([
+            storageGet(`habits-${getWeekKey()}`),
+            storageGet("mood-all"),
+          ]);
+          if(habits) setWeekData(habits);
+          if(mood) setAllMoodData(mood);
+          setAppLoaded(true);
+        };
+        loadAll();
+      }, []);
+
+      const tabs = [
+        { label:"Abitudini", icon:"home", color:COLORS.sage },
+        { label:"Cibo", icon:"food", color:COLORS.peach },
+        { label:"Cali", icon:"dumbbell", color:COLORS.sky },
+        { label:"Casa & 💜", icon:"grid", color:COLORS.lavender },
+      ];
+      const tabColors = [COLORS.sage, COLORS.peach, COLORS.sky, COLORS.lavender];
+
+      return (
+        <div style={{ fontFamily:"Georgia,Palatino,serif", background:COLORS.cream, minHeight:"100vh", maxWidth:480, margin:"0 auto", paddingBottom:80 }}>
+          {!appLoaded && (
+            <div style={{ position:"fixed", inset:0, background:COLORS.cream, zIndex:200, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:12 }}>
+              <div style={{ fontSize:40 }}>🌿</div>
+              <div style={{ fontSize:14, color:COLORS.inkLight }}>Caricamento...</div>
+            </div>
+          )}
+          <div style={{ background:COLORS.white, padding:"16px 20px 12px", borderBottom:`1px solid ${COLORS.border}`, position:"sticky", top:0, zIndex:10 }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+              <div>
+                <div style={{ fontSize:10, letterSpacing:2, color:COLORS.inkLight, textTransform:"uppercase" }}>il tuo spazio</div>
+                <div style={{ fontSize:20, fontWeight:800, color:COLORS.ink }}>Benessere 🌿</div>
+              </div>
+              <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+                <div style={{ textAlign:"right" }}>
+                  <div style={{ fontSize:12, color:COLORS.inkLight }}>{DAYS_FULL[todayIdx]}</div>
+                  <div style={{ fontSize:11, color:tabColors[tab], fontWeight:700 }}>{tabs[tab].label}</div>
+                </div>
+                <button onClick={() => setShowReport(true)} style={{ background:COLORS.bgSoft, border:`1.5px solid ${COLORS.border}`, borderRadius:10, padding:"6px 10px", cursor:"pointer", fontSize:11, color:COLORS.inkLight }}>
+                  📊 Report
+                </button>
+              </div>
+            </div>
+          </div>
+          <div style={{ padding:"16px 16px 0" }}>
+            {tab===0 && <AbitudiniTab weekData={weekData} setWeekData={setWeekData} todayIdx={todayIdx}/>}
+            {tab===1 && <AlimentazioneTab todayIdx={todayIdx}/>}
+            {tab===2 && <CalisthenicsTab todayIdx={todayIdx}/>}
+            {tab===3 && <CasaUmoreTab weekData={weekData} todayIdx={todayIdx}/>}
+          </div>
+          <div style={{ position:"fixed", bottom:0, left:"50%", transform:"translateX(-50%)", width:"100%", maxWidth:480, background:COLORS.white, borderTop:`1px solid ${COLORS.border}`, display:"flex", padding:"6px 0 10px" }}>
+            {tabs.map((t,i) => (
+              <button key={i} onClick={() => setTab(i)} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:3, background:"none", border:"none", cursor:"pointer", color:tab===i?tabColors[i]:COLORS.inkLight }}>
+                <div style={{ width:38, height:38, borderRadius:12, background:tab===i?`${tabColors[i]}22`:"transparent", display:"flex", alignItems:"center", justifyContent:"center", transition:"all 0.2s" }}>
+                  <Icon name={t.icon} size={20} color={tab===i?tabColors[i]:COLORS.inkLight}/>
+                </div>
+                <span style={{ fontSize:9, fontWeight:tab===i?700:400 }}>{t.label}</span>
+              </button>
+            ))}
+          </div>
+          {showReport && <ReportModal weekData={weekData} allMoodData={allMoodData} weekKey={getWeekKey()} onClose={() => setShowReport(false)}/>}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App/>);
+  </script>
+</body>
+</html>

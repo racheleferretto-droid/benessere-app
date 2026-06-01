@@ -110,19 +110,26 @@
 
     async function storageGet(key) {
       try {
-        const r = await fetch(`${GS_URL}?key=${encodeURIComponent(key)}`);
+        const url = `${GS_URL}?key=${encodeURIComponent(key)}`;
+        const r = await fetch(url, { method:"GET", mode:"cors" });
         const data = await r.json();
         if (data.ok && data.value) return JSON.parse(data.value);
         return null;
-      } catch { return null; }
+      } catch {
+        // Fallback a localStorage
+        try {
+          const v = localStorage.getItem(key);
+          return v ? JSON.parse(v) : null;
+        } catch { return null; }
+      }
     }
     async function storageSet(key, value) {
+      // Salva sempre in localStorage come backup immediato
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+      // Poi prova Google Sheets
       try {
-        await fetch(GS_URL, {
-          method:"POST",
-          headers:{"Content-Type":"text/plain"},
-          body:JSON.stringify({ key, value:JSON.stringify(value) }),
-        });
+        const params = new URLSearchParams({ key, value: JSON.stringify(value) });
+        await fetch(`${GS_URL}?${params}`, { method:"GET", mode:"cors" });
       } catch {}
     }
 
